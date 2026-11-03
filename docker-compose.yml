@@ -1,0 +1,60 @@
+
+
+services:
+  # 🐘 PostgreSQL база данных
+  postgres:
+    image: postgres:16-alpine
+    container_name: runbuddy_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-runbuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-runbuddy_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-runbuddy}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-runbuddy} -d ${POSTGRES_DB:-runbuddy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - runbuddy_network
+
+  # 🤖 Telegram бот
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: runbuddy_bot
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-runbuddy}:${POSTGRES_PASSWORD:-runbuddy_pass}@postgres:5432/${POSTGRES_DB:-runbuddy}
+    networks:
+      - runbuddy_network
+
+  # 🌐 Веб-приложение (опционально)
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: runbuddy_web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    networks:
+      - runbuddy_network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  runbuddy_network:
+    driver: bridge
