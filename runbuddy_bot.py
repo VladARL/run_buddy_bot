@@ -716,7 +716,7 @@ async def delete_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if deleted:
         await update.message.reply_text(
-            "✅ Ваш профиль удалён из PostgreSQL.\n"
+            "✅ Ваш профиль удалён.\n"
             "Вы можете зарегистрироваться заново: /register"
         )
     else:
