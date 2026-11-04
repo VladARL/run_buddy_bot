@@ -89,14 +89,6 @@ async def init_db(max_retries: int = 30, delay: float = 2.0):
                 updated_at      TIMESTAMP DEFAULT NOW()
             );
 
-            CREATE TABLE IF NOT EXISTS messages (
-                id              SERIAL PRIMARY KEY,
-                sender_id       BIGINT NOT NULL REFERENCES runners(telegram_id) ON DELETE CASCADE,
-                receiver_id     BIGINT NOT NULL REFERENCES runners(telegram_id) ON DELETE CASCADE,
-                text            TEXT NOT NULL,
-                created_at      TIMESTAMP DEFAULT NOW()
-            );
-
             CREATE TABLE IF NOT EXISTS search_history (
                 id              SERIAL PRIMARY KEY,
                 telegram_id     BIGINT NOT NULL REFERENCES runners(telegram_id) ON DELETE CASCADE,
@@ -120,8 +112,7 @@ async def init_db(max_retries: int = 30, delay: float = 2.0):
             CREATE INDEX IF NOT EXISTS idx_runners_gender ON runners(gender);
             CREATE INDEX IF NOT EXISTS idx_runners_city ON runners(city);
             CREATE INDEX IF NOT EXISTS idx_runners_distance ON runners(distance);
-            CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
-            CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id);
+
         """)
     print("✅ База данных инициализирована")
 
@@ -279,32 +270,6 @@ async def get_runners_count() -> int:
     """Количество зарегистрированных бегунов"""
     async with pool.acquire() as conn:
         return await conn.fetchval("SELECT COUNT(*) FROM runners")
-
-
-# ==================== MESSAGES ====================
-
-async def save_message(sender_id: int, receiver_id: int, text: str) -> dict:
-    """Сохранение сообщения"""
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow("""
-            INSERT INTO messages (sender_id, receiver_id, text)
-            VALUES ($1, $2, $3)
-            RETURNING *
-        """, sender_id, receiver_id, text)
-        return dict(row)
-
-
-async def get_messages(user1_id: int, user2_id: int, limit: int = 50) -> list[dict]:
-    """Получение истории сообщений между двумя пользователями"""
-    async with pool.acquire() as conn:
-        rows = await conn.fetch("""
-            SELECT * FROM messages
-            WHERE (sender_id = $1 AND receiver_id = $2)
-               OR (sender_id = $2 AND receiver_id = $1)
-            ORDER BY created_at ASC
-            LIMIT $3
-        """, user1_id, user2_id, limit)
-        return [dict(r) for r in rows]
 
 
 # ==================== SEARCH HISTORY ====================

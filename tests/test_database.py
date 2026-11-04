@@ -285,50 +285,7 @@ class TestDatabaseOperations:
             assert len(results) == 2
             assert results[0]["first_name"] == "Алексей"
 
-    @pytest.mark.asyncio
-    async def test_save_message(self, mock_pool):
-        """Тест сохранения сообщения"""
-        pool, conn = mock_pool
-        mock_result = {
-            "id": 1,
-            "sender_id": 111,
-            "receiver_id": 222,
-            "text": "Привет!",
-            "created_at": datetime.now(),
-        }
-        conn.fetchrow = AsyncMock(return_value=mock_result)
 
-        with patch("database.pool", pool):
-            from database import save_message
-            result = await save_message(111, 222, "Привет!")
-            assert result["text"] == "Привет!"
-
-    @pytest.mark.asyncio
-    async def test_get_messages(self, mock_pool):
-        """Тест получения сообщений"""
-        pool, conn = mock_pool
-        mock_messages = [
-            {
-                "id": 1,
-                "sender_id": 111,
-                "receiver_id": 222,
-                "text": "Привет!",
-                "created_at": datetime.now(),
-            },
-            {
-                "id": 2,
-                "sender_id": 222,
-                "receiver_id": 111,
-                "text": "Здравствуй!",
-                "created_at": datetime.now(),
-            },
-        ]
-        conn.fetch = AsyncMock(return_value=mock_messages)
-
-        with patch("database.pool", pool):
-            from database import get_messages
-            results = await get_messages(111, 222)
-            assert len(results) == 2
 
     @pytest.mark.asyncio
     async def test_add_favorite(self, mock_pool):
@@ -373,6 +330,67 @@ class TestDatabaseOperations:
             from database import get_runners_count
             count = await get_runners_count()
             assert count == 42
+
+
+# ==================== ТЕСТЫ: INIT_DB С RETRY ====================
+
+class TestInitDb:
+    """Тесты функции init_db с retry-логикой"""
+
+    @pytest.mark.asyncio
+    async def test_init_db_success_first_try(self):
+        """Тест успешной инициализации с первой попытки"""
+        mock_pool = AsyncMock()
+        mock_conn = AsyncMock()
+        mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
+        mock_conn.execute = AsyncMock()
+
+        with patch("database.asyncpg.create_pool", new_callable=AsyncMock) as mock_create_pool:
+            mock_create_pool.return_value = mock_pool
+            
+            from database import init_db
+            await init_db(max_retries=3, delay=0.1)
+            
+            # Должен вызвать create_pool один раз
+            assert mock_create_pool.call_count == 1
+            # Должен создать таблицы
+            assert mock_conn.execute.called
+
+    @pytest.mark.asyncio
+    async def test_init_db_success_after_retries(self):
+        """Тест успешной инициализации после нескольких попыток"""
+        mock_pool = AsyncMock()
+        mock_conn = AsyncMock()
+        mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
+        mock_conn.execute = AsyncMock()
+
+        call_count = 0
+        async def mock_create_pool(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            if call_count < 3:
+                raise Exception("Connection refused")
+            return mock_pool
+
+        with patch("database.asyncpg.create_pool", side_effect=mock_create_pool):
+            with patch("database.asyncio.sleep", new_callable=AsyncMock):
+                from database import init_db
+                await init_db(max_retries=5, delay=0.1)
+                
+                # Должен вызвать create_pool 3 раза
+                assert call_count == 3
+
+    @pytest.mark.asyncio
+    async def test_init_db_failure_all_retries(self):
+        """Тест неудачной инициализации после всех попыток"""
+        async def mock_create_pool(*args, **kwargs):
+            raise Exception("Connection refused")
+
+        with patch("database.asyncpg.create_pool", side_effect=mock_create_pool):
+            with patch("database.asyncio.sleep", new_callable=AsyncMock):
+                from database import init_db
+                with pytest.raises(RuntimeError, match="PostgreSQL недоступен"):
+                    await init_db(max_retries=3, delay=0.1)
 
 
 # ==================== INTEGRATION ТЕСТЫ ====================

@@ -96,14 +96,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"🏃‍♂️ *Привет! Я RunBuddy — бот для поиска напарника для бега!*\n\n"
         f"👥 В базе уже *{count}* бегунов!\n\n"
-        "Я помогу тебе найти идеального напарника для совместных пробежек.\n\n"
+        "Я помогу Вам найти идеального напарника для совместных пробежек.\n\n"
         "Что умею:\n"
         "• 📝 Регистрация с указанием параметров\n"
         "• 🔍 Поиск напарника по фильтрам\n"
         "• ❤️ Избранные напарники\n"
-        "• 💬 История сообщений\n"
         "• 🗄️ Данные хранятся в PostgreSQL\n\n"
-        "Выбери действие:",
+        "Выберите действие:",
         reply_markup=reply_markup,
         parse_mode="Markdown",
     )
@@ -113,16 +112,16 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обработчик команды /help"""
     await update.message.reply_text(
         "📋 *Как пользоваться ботом:*\n\n"
-        "1️⃣ Нажми /register или кнопку «Зарегистрироваться»\n"
-        "2️⃣ Укажи свои параметры:\n"
+        "1️⃣ Нажмите /register или кнопку «Зарегистрироваться»\n"
+        "2️⃣ Укажите свои параметры:\n"
         "   • Пол\n"
         "   • Дата рождения\n"
         "   • Город\n"
         "   • Любимая дистанция\n"
         "   • Средний темп\n\n"
-        "3️⃣ Нажми /search или «Найти напарника»\n"
+        "3️⃣ Нажмите /search или «Найти напарника»\n"
         "4️⃣ Настрой фильтры поиска\n"
-        "5️⃣ Выбери подходящего напарника!\n\n"
+        "5️⃣ Выберите подходящего напарника!\n\n"
         "Команды:\n"
         "/start — Главное меню\n"
         "/register — Регистрация\n"
@@ -150,9 +149,9 @@ async def register_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("❌ Отмена", callback_data="start")],
         ]
         text = (
-            "⚠️ Ты уже зарегистрирован!\n\n"
+            "⚠️ Вы уже зарегистрированы!\n\n"
             f"📍 {existing['city']} | 🏁 {existing['distance']} | ⚡ {existing['pace']} мин/км\n\n"
-            "Хочешь обновить данные?"
+            "Хотите обновить данные?"
         )
         if update.callback_query:
             await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
@@ -168,13 +167,13 @@ async def register_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if update.callback_query:
         await update.callback_query.edit_message_text(
-            "📝 *Регистрация*\n\nШаг 1/5: Укажи свой пол:",
+            "📝 *Регистрация*\n\nШаг 1/5: Укажите свой пол:",
             reply_markup=reply_markup,
             parse_mode="Markdown",
         )
     else:
         await update.message.reply_text(
-            "📝 *Регистрация*\n\nШаг 1/5: Укажи свой пол:",
+            "📝 *Регистрация*\n\nШаг 1/5: Укажите свой пол:",
             reply_markup=reply_markup,
             parse_mode="Markdown",
         )
@@ -192,7 +191,7 @@ async def register_gender(update: Update, context: ContextTypes.DEFAULT_TYPE):
     gender_text = "мужской" if gender == "male" else "женский"
     await query.edit_message_text(
         f"📝 *Регистрация*\n\nПол: {gender_text} ✅\n\n"
-        "Шаг 2/5: Укажи дату рождения в формате ГГГГ-ММ-ДД\n"
+        "Шаг 2/5: Укажите дату рождения в формате ГГГГ-ММ-ДД\n"
         "_(например: 1995-06-15)_",
         parse_mode="Markdown",
     )
@@ -212,7 +211,7 @@ async def register_birth_date(update: Update, context: ContextTypes.DEFAULT_TYPE
             raise ValueError("Некорректный возраст")
     except ValueError:
         await update.message.reply_text(
-            "❌ Неверный формат даты. Укажи в формате ГГГГ-ММ-ДД\n"
+            "❌ Неверный формат даты. Укажите в формате ГГГГ-ММ-ДД\n"
             "_(например: 1995-06-15)_",
             parse_mode="Markdown",
         )
@@ -223,7 +222,7 @@ async def register_birth_date(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     await update.message.reply_text(
         f"📝 *Регистрация*\n\nДата рождения: {text} ({age} лет) ✅\n\n"
-        "Шаг 3/5: Укажи свой город:",
+        "Шаг 3/5: Укажите свой город:",
         parse_mode="Markdown",
     )
     return CITY
@@ -248,7 +247,7 @@ async def register_city(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text(
         f"📝 *Регистрация*\n\nГород: {city} ✅\n\n"
-        "Шаг 4/5: Выбери любимую дистанцию:",
+        "Шаг 4/5: Выберите любимую дистанцию:",
         reply_markup=reply_markup,
         parse_mode="Markdown",
     )
@@ -259,10 +258,45 @@ async def register_distance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Сохранение дистанции"""
     distance = update.message.text.strip()
 
-    valid_distances = ["3 км", "5 км", "10 км", "15 км", "21 км (полумарафон)", "42 км (марафон)"]
-    if distance not in valid_distances:
+    # Маппинг различных вариантов ввода на стандартные значения
+    distance_mapping = {
+        "3": "3 км",
+        "3км": "3 км",
+        "3 км": "3 км",
+        "5": "5 км",
+        "5км": "5 км",
+        "5 км": "5 км",
+        "10": "10 км",
+        "10км": "10 км",
+        "10 км": "10 км",
+        "15": "15 км",
+        "15км": "15 км",
+        "15 км": "15 км",
+        "21": "21 км (полумарафон)",
+        "21км": "21 км (полумарафон)",
+        "21 км": "21 км (полумарафон)",
+        "полумарафон": "21 км (полумарафон)",
+        "21 км (полумарафон)": "21 км (полумарафон)",
+        "42": "42 км (марафон)",
+        "42км": "42 км (марафон)",
+        "42 км": "42 км (марафон)",
+        "марафон": "42 км (марафон)",
+        "42 км (марафон)": "42 км (марафон)",
+    }
+
+    # Пытаемся найти соответствие
+    normalized_distance = distance_mapping.get(distance.lower())
+    
+    if not normalized_distance:
         await update.message.reply_text(
-            "❌ Выбери дистанцию из списка:",
+            "❌ Выберите дистанцию из списка:\n\n"
+            "Нажмите на кнопку или введите число:\n"
+            "• 3 (3 км)\n"
+            "• 5 (5 км)\n"
+            "• 10 (10 км)\n"
+            "• 15 (15 км)\n"
+            "• 21 (полумарафон)\n"
+            "• 42 (марафон)",
             reply_markup=ReplyKeyboardMarkup(
                 [["3 км", "5 км"], ["10 км", "15 км"], ["21 км (полумарафон)", "42 км (марафон)"]],
                 one_time_keyboard=True,
@@ -271,11 +305,11 @@ async def register_distance(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return DISTANCE
 
-    context.user_data["distance"] = distance
+    context.user_data["distance"] = normalized_distance
 
     await update.message.reply_text(
-        f"📝 *Регистрация*\n\nДистанция: {distance} ✅\n\n"
-        "Шаг 5/5: Укажи свой средний темп в формате ММ:СС (минут на километр)\n"
+        f"📝 *Регистрация*\n\nДистанция: {normalized_distance} ✅\n\n"
+        "Шаг 5/5: Укажите свой средний темп в формате ММ:СС (минут на километр)\n"
         "_(например: 5:30 — это 5 минут 30 секунд на километр)_",
         reply_markup=ReplyKeyboardRemove(),
         parse_mode="Markdown",
@@ -298,7 +332,7 @@ async def register_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pace = f"{minutes}:{seconds:02d}"
     except (ValueError, IndexError):
         await update.message.reply_text(
-            "❌ Неверный формат темпа. Укажи в формате ММ:СС\n"
+            "❌ Неверный формат темпа. Укажите в формате ММ:СС\n"
             "_(например: 5:30)_",
             parse_mode="Markdown",
         )
@@ -325,13 +359,13 @@ async def register_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"✅ *Регистрация завершена!*\n\n"
         f"💾 Данные сохранены в PostgreSQL\n\n"
-        f"{gender_emoji} *Твой профиль:*\n"
+        f"{gender_emoji} *Ваш профиль:*\n"
         f"• Имя: {runner_data['first_name']}\n"
         f"• Возраст: {age} лет\n"
         f"• Город: {context.user_data['city']}\n"
         f"• Дистанция: {context.user_data['distance']}\n"
         f"• Темп: {pace} мин/км\n\n"
-        f"Теперь ты можешь найти напарника! Нажми /search 👇",
+        f"Теперь Вы можете найти напарника! Нажмите /search 👇",
         reply_markup=InlineKeyboardMarkup(
             [[InlineKeyboardButton("🔍 Найти напарника", callback_data="search")]]
         ),
@@ -345,35 +379,41 @@ async def register_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def search_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Начало поиска"""
     user_data = await db.get_runner(update.effective_user.id)
+
+    # 1) Пользователь не зарегистрирован — показываем приглашение
     if not user_data:
-        target = update.callback_query or update.message
-        await target.reply_text(
-            "❌ Сначала зарегистрируйся! Нажми /register",
-            reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("📝 Зарегистрироваться", callback_data="register")]]
-            ),
+        register_kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton("📝 Зарегистрироваться", callback_data="register")]]
         )
+        if update.callback_query:
+            await update.callback_query.answer()
+            await update.callback_query.edit_message_text(
+                "❌ Сначала зарегистрируйтесь! Нажмите /register",
+                reply_markup=register_kb,
+            )
+        else:
+            await update.message.reply_text(
+                "❌ Сначала зарегистрируйтесь! Нажмите /register",
+                reply_markup=register_kb,
+            )
         return ConversationHandler.END
 
+    # 2) Пользователь зарегистрирован — начинаем диалог поиска
+    search_kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🏃‍♂️ Мужчину", callback_data="search_male")],
+        [InlineKeyboardButton("🏃‍♀️ Женщину", callback_data="search_female")],
+        [InlineKeyboardButton("👥 Не важно", callback_data="search_any")],
+    ])
+    text = "🔍 *Поиск напарника*\n\nШаг 1/4: Кого ищешь?"
+
     if update.callback_query:
+        await update.callback_query.answer()
         await update.callback_query.edit_message_text(
-            "🔍 *Поиск напарника*\n\nШаг 1/4: Кого ищешь?",
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("🏃‍♂️ Мужчину", callback_data="search_male")],
-                [InlineKeyboardButton("🏃‍♀️ Женщину", callback_data="search_female")],
-                [InlineKeyboardButton("👥 Не важно", callback_data="search_any")],
-            ]),
-            parse_mode="Markdown",
+            text, reply_markup=search_kb, parse_mode="Markdown"
         )
     else:
         await update.message.reply_text(
-            "🔍 *Поиск напарника*\n\nШаг 1/4: Кого ищешь?",
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("🏃‍♂️ Мужчину", callback_data="search_male")],
-                [InlineKeyboardButton("🏃‍♀️ Женщину", callback_data="search_female")],
-                [InlineKeyboardButton("👥 Не важно", callback_data="search_any")],
-            ]),
-            parse_mode="Markdown",
+            text, reply_markup=search_kb, parse_mode="Markdown"
         )
     return SEARCH_GENDER
 
@@ -387,7 +427,7 @@ async def search_gender(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["search_gender"] = gender
 
     await query.edit_message_text(
-        "🔍 *Поиск напарника*\n\nШаг 2/4: Укажи город (или «Любой»):",
+        "🔍 *Поиск напарника*\n\nШаг 2/4: Укажите город (или «Любой»):",
         parse_mode="Markdown",
     )
     return SEARCH_CITY
@@ -407,7 +447,7 @@ async def search_city(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_markup = ReplyKeyboardMarkup(keyboard, one_time_keyboard=True, resize_keyboard=True)
 
     await update.message.reply_text(
-        "🔍 *Поиск напарника*\n\nШаг 3/4: Выбери дистанцию:",
+        "🔍 *Поиск напарника*\n\nШаг 3/4: Выберите дистанцию:",
         reply_markup=reply_markup,
         parse_mode="Markdown",
     )
@@ -420,7 +460,7 @@ async def search_distance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["search_distance"] = distance if distance != "Любая" else ""
 
     await update.message.reply_text(
-        "🔍 *Поиск напарника*\n\nШаг 4/4: Укажи минимальный темп (ММ:СС) или «Любой»:",
+        "🔍 *Поиск напарника*\n\nШаг 4/4: Укажите минимальный темп (ММ:СС) или «Любой»:",
         reply_markup=ReplyKeyboardRemove(),
         parse_mode="Markdown",
     )
@@ -446,12 +486,12 @@ async def search_pace_min(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["search_pace_min"] = pace
     except (ValueError, IndexError):
         await update.message.reply_text(
-            "❌ Неверный формат. Укажи ММ:СС или «Любой»:"
+            "❌ Неверный формат. Укажите ММ:СС или «Любой»:"
         )
         return SEARCH_PACE_MIN
 
     await update.message.reply_text(
-        "🔍 Укажи максимальный темп (ММ:СС) или «Любой»:"
+        "🔍 Укажите максимальный темп (ММ:СС) или «Любой»:"
     )
     return SEARCH_PACE_MAX
 
@@ -471,7 +511,7 @@ async def search_pace_max(update: Update, context: ContextTypes.DEFAULT_TYPE):
             seconds = int(parts[1])
             context.user_data["search_pace_max"] = f"{minutes}:{seconds:02d}"
         except (ValueError, IndexError):
-            await update.message.reply_text("❌ Неверный формат. Укажи ММ:СС или «Любой»:")
+            await update.message.reply_text("❌ Неверный формат. Укажите ММ:СС или «Любой»:")
             return SEARCH_PACE_MAX
 
     return await perform_search(update, context)
@@ -529,12 +569,8 @@ async def perform_search(update, context):
         if runner.get("username"):
             buttons.append([
                 InlineKeyboardButton(
-                    f"{fav_status} {runner_name} (@{runner['username']})",
+                    f"{fav_status} Написать {runner_name} (@{runner['username']})",
                     url=f"https://t.me/{runner['username']}"
-                ),
-                InlineKeyboardButton(
-                    "💬",
-                    callback_data=f"chat_{runner['telegram_id']}"
                 ),
             ])
         else:
@@ -542,10 +578,6 @@ async def perform_search(update, context):
                 InlineKeyboardButton(
                     f"{fav_status} {runner_name}",
                     callback_data=f"contact_{runner['telegram_id']}"
-                ),
-                InlineKeyboardButton(
-                    "💬",
-                    callback_data=f"chat_{runner['telegram_id']}"
                 ),
             ])
 
@@ -571,7 +603,7 @@ async def profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if not user_data:
         await update.message.reply_text(
-            "❌ Ты ещё не зарегистрирован!\nНажми /register для регистрации.",
+            "❌ Вы ещё не зарегистрированы!\nНажмите /register для регистрации.",
             reply_markup=InlineKeyboardMarkup(
                 [[InlineKeyboardButton("📝 Зарегистрироваться", callback_data="register")]]
             ),
@@ -582,7 +614,7 @@ async def profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     gender_emoji = "🏃‍♂️" if user_data["gender"] == "male" else "🏃‍♀️"
 
     text = (
-        f"👤 *Твой профиль*\n\n"
+        f"👤 *Ваш профиль*\n\n"
         f"{gender_emoji} *Имя:* {user_data['first_name']}\n"
         f"🎂 *Возраст:* {age} лет\n"
         f"📍 *Город:* {user_data['city']}\n"
@@ -684,11 +716,11 @@ async def delete_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if deleted:
         await update.message.reply_text(
-            "✅ Твой профиль удалён из PostgreSQL.\n"
-            "Ты можешь зарегистрироваться заново: /register"
+            "✅ Ваш профиль удалён из PostgreSQL.\n"
+            "Вы можете зарегистрироваться заново: /register"
         )
     else:
-        await update.message.reply_text("❌ У тебя нет зарегистрированного профиля.")
+        await update.message.reply_text("❌ У Вас нет зарегистрированного профиля.")
 
 
 # ==================== ОБРАБОТКА КНОПОК ====================
@@ -712,7 +744,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_data = await db.get_runner(query.from_user.id)
         if not user_data:
             await query.edit_message_text(
-                "❌ Ты ещё не зарегистрирован!",
+                "❌ Вы ещё не зарегистрированы!",
                 reply_markup=InlineKeyboardMarkup(
                     [[InlineKeyboardButton("📝 Зарегистрироваться", callback_data="register")]]
                 ),
@@ -721,7 +753,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             age = calculate_age(user_data["birth_date"])
             gender_emoji = "🏃‍♂️" if user_data["gender"] == "male" else "🏃‍♀️"
             await query.edit_message_text(
-                f"👤 *Твой профиль*\n\n"
+                f"👤 *Ваш профиль*\n\n"
                 f"{gender_emoji} *Имя:* {user_data['first_name']}\n"
                 f"🎂 *Возраст:* {age} лет\n"
                 f"📍 *Город:* {user_data['city']}\n"
@@ -788,7 +820,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("👤 Мой профиль", callback_data="profile")],
         ]
         await query.edit_message_text(
-            f"🏃‍♂️ *RunBuddy*\n\n👥 Бегунов в базе: *{count}*\n\nВыбери действие:",
+            f"🏃‍♂️ *RunBuddy*\n\n👥 Бегунов в базе: *{count}*\n\nВыберите действие:",
             reply_markup=InlineKeyboardMarkup(keyboard),
             parse_mode="Markdown",
         )
@@ -827,30 +859,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ]),
             )
 
-    elif data.startswith("chat_"):
-        await query.answer()
-        target_id = int(data.replace("chat_", ""))
-        target = await db.get_runner(target_id)
-        if target:
-            messages = await db.get_messages(query.from_user.id, target_id)
-            text = f"💬 *Чат с {target['first_name']}*\n\n"
-            if messages:
-                for msg in messages[-10:]:
-                    sender = "Ты" if msg["sender_id"] == query.from_user.id else target["first_name"]
-                    text += f"*{sender}:* {msg['text']}\n"
-            else:
-                text += "_Сообщений пока нет_\n"
-                text += "\nДля связи напиши напрямую: "
-                if target.get("username"):
-                    text += f"@{target['username']}"
 
-            await query.edit_message_text(
-                text,
-                reply_markup=InlineKeyboardMarkup([
-                    [InlineKeyboardButton("🔍 Назад к поиску", callback_data="search")],
-                ]),
-                parse_mode="Markdown",
-            )
 
 
 # ==================== ОТМЕНА ====================

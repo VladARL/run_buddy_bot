@@ -17,15 +17,6 @@ CREATE TABLE IF NOT EXISTS runners (
     updated_at      TIMESTAMP DEFAULT NOW()
 );
 
--- Таблица сообщений (чат между напарниками)
-CREATE TABLE IF NOT EXISTS messages (
-    id              SERIAL PRIMARY KEY,
-    sender_id       BIGINT NOT NULL REFERENCES runners(telegram_id) ON DELETE CASCADE,
-    receiver_id     BIGINT NOT NULL REFERENCES runners(telegram_id) ON DELETE CASCADE,
-    text            TEXT NOT NULL,
-    created_at      TIMESTAMP DEFAULT NOW()
-);
-
 -- Таблица запросов на поиск (история поисков)
 CREATE TABLE IF NOT EXISTS search_history (
     id              SERIAL PRIMARY KEY,
@@ -53,8 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_runners_gender ON runners(gender);
 CREATE INDEX IF NOT EXISTS idx_runners_city ON runners(city);
 CREATE INDEX IF NOT EXISTS idx_runners_distance ON runners(distance);
 CREATE INDEX IF NOT EXISTS idx_runners_birth_date ON runners(birth_date);
-CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
-CREATE INDEX IF NOT EXISTS idx_messages_receiver ON messages(receiver_id);
+
 CREATE INDEX IF NOT EXISTS idx_search_history_telegram ON search_history(telegram_id);
 CREATE INDEX IF NOT EXISTS idx_favorites_telegram ON favorites(telegram_id);
 

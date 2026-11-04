@@ -90,7 +90,6 @@ services:
 | Таблица | Описание |
 |---------|----------|
 | `runners` | Профили бегунов (пол, возраст, город, дистанция, темп) |
-| `messages` | Сообщения между напарниками |
 | `search_history` | История поисков пользователя |
 | `favorites` | Избранные напарники |
 
@@ -108,15 +107,6 @@ CREATE TABLE runners (
     city            VARCHAR(255) NOT NULL,
     distance        VARCHAR(50) NOT NULL,
     pace            VARCHAR(10) NOT NULL,
-    created_at      TIMESTAMP DEFAULT NOW()
-);
-
--- Сообщения
-CREATE TABLE messages (
-    id              SERIAL PRIMARY KEY,
-    sender_id       BIGINT REFERENCES runners(telegram_id),
-    receiver_id     BIGINT REFERENCES runners(telegram_id),
-    text            TEXT NOT NULL,
     created_at      TIMESTAMP DEFAULT NOW()
 );
 
@@ -318,7 +308,6 @@ npm run build
 - ✅ Асинхронная работа с БД (asyncpg)
 - ✅ История поисков
 - ✅ Избранные напарники
-- ✅ История сообщений
 - ✅ Автоматическое создание таблиц
 
 ### Веб-приложение:
@@ -358,7 +347,7 @@ pytest tests/ --cov=database
 - ✅ Операции с БД (с mock для asyncpg)
 - ✅ Сохранение/получение/удаление бегунов
 - ✅ Поиск с фильтрами
-- ✅ Сообщения и избранное
+- ✅ Избранные напарники
 
 ### TypeScript тесты (vitest):
 ```bash
