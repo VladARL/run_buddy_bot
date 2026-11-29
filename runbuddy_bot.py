@@ -3,7 +3,7 @@
    Версия с PostgreSQL
 
 Установка:
-    pip install python-telegram-bot asyncpg
+    pip install python-telegram-bot asyncpg python-dotenv
 
 Настройка PostgreSQL:
     1. Установите PostgreSQL
@@ -16,10 +16,18 @@
     python runbuddy_bot.py
 """
 
+
 import os
 import asyncio
 from datetime import datetime
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from telegram import (
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+)
+from telegram.error import BadRequest
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -32,8 +40,13 @@ from telegram.ext import (
 
 import database as db
 
-# ==================== КОНФИГУРАЦИЯ ====================
-BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN")
+from dotenv import load_dotenv
+
+load_dotenv()  # читает .env из текущей папки
+
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+if not BOT_TOKEN:
+    raise SystemExit("BOT_TOKEN не задан — проверь .env")
 
 # Состояния диалога
 (
@@ -77,6 +90,17 @@ def format_runner_card(runner: dict, index: int = None) -> str:
     )
 
 
+async def safe_edit_message(query, text, reply_markup=None, parse_mode=None):
+    """Редактирование сообщения с игнорированием ошибки 'message is not modified'."""
+    try:
+        await query.edit_message_text(
+            text, reply_markup=reply_markup, parse_mode=parse_mode
+        )
+    except BadRequest as e:
+        if "not modified" not in str(e).lower():
+            raise
+
+
 # ==================== КОМАНДЫ ====================
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -90,7 +114,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
 
-    # Считаем количество зарегистрированных бегунов
     count = await db.get_runners_count()
 
     await update.message.reply_text(
@@ -138,46 +161,80 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # ==================== РЕГИСТРАЦИЯ ====================
 
-async def register_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Начало регистрации"""
-    # Проверяем, зарегистрирован ли уже
+async def register_start(
+        update: Update,
+        context: ContextTypes.DEFAULT_TYPE,
+        *,
+        force: bool = False,
+):
+    """Начало регистрации.
+
+    force=False (по умолчанию) — если пользователь уже зарегистрирован,
+        показываем предупреждение и предлагаем «Обновить данные».
+    force=True — принудительно начинаем регистрацию заново (для кнопки
+        «Обновить данные» / reregister).
+    """
+    # Всегда гасим "часики" на inline-кнопке
+    if update.callback_query:
+        await update.callback_query.answer()
+
     user_id = update.effective_user.id
-    existing = await db.get_runner(user_id)
-    if existing:
-        keyboard = [
-            [InlineKeyboardButton("✏️ Обновить данные", callback_data="reregister")],
-            [InlineKeyboardButton("❌ Отмена", callback_data="start")],
-        ]
-        text = (
-            "⚠️ Вы уже зарегистрированы!\n\n"
-            f"📍 {existing['city']} | 🏁 {existing['distance']} | ⚡ {existing['pace']} мин/км\n\n"
-            "Хотите обновить данные?"
-        )
-        if update.callback_query:
-            await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
-        else:
-            await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
-        return ConversationHandler.END
+
+    # --- Проверка "уже зарегистрирован" ---
+    if not force:
+        existing = await db.get_runner(user_id)
+        if existing:
+            keyboard = [
+                [InlineKeyboardButton("✏️ Обновить данные", callback_data="reregister")],
+                [InlineKeyboardButton("❌ Отмена", callback_data="start")],
+            ]
+            text = (
+                "⚠️ Вы уже зарегистрированы!\n\n"
+                f"📍 {existing['city']} | 🏁 {existing['distance']} | "
+                f"⚡ {existing['pace']} мин/км\n\n"
+                "Хотите обновить данные?"
+            )
+            if update.callback_query:
+                await safe_edit_message(
+                    update.callback_query,
+                    text,
+                    reply_markup=InlineKeyboardMarkup(keyboard),
+                )
+            else:
+                await update.message.reply_text(
+                    text, reply_markup=InlineKeyboardMarkup(keyboard)
+                )
+            return ConversationHandler.END
+
+    # --- Принудительная регистрация: чистим остатки предыдущей сессии ---
+    for key in ("gender", "birth_date", "city", "distance", "pace"):
+        context.user_data.pop(key, None)
 
     keyboard = [
         [InlineKeyboardButton("🏃‍♂️ Мужской", callback_data="male")],
         [InlineKeyboardButton("🏃‍♀️ Женский", callback_data="female")],
     ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+    text = "📝 *Регистрация*\n\nШаг 1/5: Укажите свой пол:"
 
     if update.callback_query:
-        await update.callback_query.edit_message_text(
-            "📝 *Регистрация*\n\nШаг 1/5: Укажите свой пол:",
-            reply_markup=reply_markup,
+        await safe_edit_message(
+            update.callback_query,
+            text,
+            reply_markup=InlineKeyboardMarkup(keyboard),
             parse_mode="Markdown",
         )
     else:
         await update.message.reply_text(
-            "📝 *Регистрация*\n\nШаг 1/5: Укажите свой пол:",
-            reply_markup=reply_markup,
+            text,
+            reply_markup=InlineKeyboardMarkup(keyboard),
             parse_mode="Markdown",
         )
     return GENDER
+
+
+async def reregister_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Принудительный вход в регистрацию (кнопка «Обновить данные»)."""
+    return await register_start(update, context, force=True)
 
 
 async def register_gender(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -258,35 +315,21 @@ async def register_distance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Сохранение дистанции"""
     distance = update.message.text.strip()
 
-    # Маппинг различных вариантов ввода на стандартные значения
     distance_mapping = {
-        "3": "3 км",
-        "3км": "3 км",
-        "3 км": "3 км",
-        "5": "5 км",
-        "5км": "5 км",
-        "5 км": "5 км",
-        "10": "10 км",
-        "10км": "10 км",
-        "10 км": "10 км",
-        "15": "15 км",
-        "15км": "15 км",
-        "15 км": "15 км",
-        "21": "21 км (полумарафон)",
-        "21км": "21 км (полумарафон)",
-        "21 км": "21 км (полумарафон)",
-        "полумарафон": "21 км (полумарафон)",
+        "3": "3 км", "3км": "3 км", "3 км": "3 км",
+        "5": "5 км", "5км": "5 км", "5 км": "5 км",
+        "10": "10 км", "10км": "10 км", "10 км": "10 км",
+        "15": "15 км", "15км": "15 км", "15 км": "15 км",
+        "21": "21 км (полумарафон)", "21км": "21 км (полумарафон)",
+        "21 км": "21 км (полумарафон)", "полумарафон": "21 км (полумарафон)",
         "21 км (полумарафон)": "21 км (полумарафон)",
-        "42": "42 км (марафон)",
-        "42км": "42 км (марафон)",
-        "42 км": "42 км (марафон)",
-        "марафон": "42 км (марафон)",
+        "42": "42 км (марафон)", "42км": "42 км (марафон)",
+        "42 км": "42 км (марафон)", "марафон": "42 км (марафон)",
         "42 км (марафон)": "42 км (марафон)",
     }
 
-    # Пытаемся найти соответствие
     normalized_distance = distance_mapping.get(distance.lower())
-    
+
     if not normalized_distance:
         await update.message.reply_text(
             "❌ Выберите дистанцию из списка:\n\n"
@@ -340,7 +383,6 @@ async def register_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     context.user_data["pace"] = pace
 
-    # Сохраняем в PostgreSQL
     user_id = update.effective_user.id
     runner_data = await db.save_runner(
         telegram_id=user_id,
@@ -380,7 +422,6 @@ async def search_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Начало поиска"""
     user_data = await db.get_runner(update.effective_user.id)
 
-    # 1) Пользователь не зарегистрирован — показываем приглашение
     if not user_data:
         register_kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton("📝 Зарегистрироваться", callback_data="register")]]
@@ -398,7 +439,6 @@ async def search_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         return ConversationHandler.END
 
-    # 2) Пользователь зарегистрирован — начинаем диалог поиска
     search_kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("🏃‍♂️ Мужчину", callback_data="search_male")],
         [InlineKeyboardButton("🏃‍♀️ Женщину", callback_data="search_female")],
@@ -527,7 +567,6 @@ async def perform_search(update, context):
     search_pace_min = context.user_data.get("search_pace_min", "")
     search_pace_max = context.user_data.get("search_pace_max", "")
 
-    # Поиск в PostgreSQL
     results = await db.search_runners(
         exclude_telegram_id=user_id,
         gender=search_gender,
@@ -537,7 +576,6 @@ async def perform_search(update, context):
         pace_max=search_pace_max if search_pace_max else None,
     )
 
-    # Сохраняем историю поиска в БД
     await db.save_search_history(
         telegram_id=user_id,
         gender_filter=search_gender,
@@ -548,19 +586,15 @@ async def perform_search(update, context):
         results_count=len(results),
     )
 
-    # Формируем ответ
     if not results:
         text = "😔 К сожалению, напарники не найдены.\n\nПопробуй изменить фильтры: /search"
     else:
         text = f"✅ *Найдено напарников: {len(results)}*\n\n"
-
         for i, runner in enumerate(results[:10], 1):
             text += format_runner_card(runner, i) + "\n\n"
-
         if len(results) > 10:
             text += f"_...и ещё {len(results) - 10}_\n\n"
 
-    # Кнопки для связи
     buttons = []
     for runner in results[:5]:
         runner_name = runner["first_name"]
@@ -586,7 +620,6 @@ async def perform_search(update, context):
 
     reply_markup = InlineKeyboardMarkup(buttons)
 
-    # Отправляем результат
     if update.callback_query:
         await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode="Markdown")
     else:
@@ -628,7 +661,7 @@ async def profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text,
         reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("🔍 Найти напарника", callback_data="search")],
-            [InlineKeyboardButton("✏️ Обновить данные", callback_data="register")],
+            [InlineKeyboardButton("✏️ Обновить данные", callback_data="reregister")],
         ]),
         parse_mode="Markdown",
     )
@@ -726,17 +759,16 @@ async def delete_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ==================== ОБРАБОТКА КНОПОК ====================
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Обработка inline-кнопок"""
+    """Обработка inline-кнопок.
+
+    ВНИМАНИЕ: register и reregister здесь НЕ обрабатываются — они ловятся
+    ConversationHandler(register_conv) через entry_points. Это гарантирует,
+    что «Обновить данные» полноценно запускает диалог регистрации.
+    """
     query = update.callback_query
     data = query.data
 
-    if data == "register" or data == "reregister":
-        # Для повторной регистрации — начинаем заново
-        if data == "reregister":
-            await query.answer()
-        return await register_start(update, context)
-
-    elif data == "search":
+    if data == "search":
         return await search_start(update, context)
 
     elif data == "profile":
@@ -762,6 +794,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"💾 PostgreSQL ID: {user_data['id']}",
                 reply_markup=InlineKeyboardMarkup([
                     [InlineKeyboardButton("🔍 Найти напарника", callback_data="search")],
+                    [InlineKeyboardButton("✏️ Обновить данные", callback_data="reregister")],
                     [InlineKeyboardButton("🏠 Главное меню", callback_data="start")],
                 ]),
                 parse_mode="Markdown",
@@ -826,7 +859,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
 
     elif data.startswith("fav_"):
-        # Добавление/удаление из избранного
         await query.answer()
         target_id = int(data.replace("fav_", ""))
         user_id = query.from_user.id
@@ -860,8 +892,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
 
 
-
-
 # ==================== ОТМЕНА ====================
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -892,10 +922,13 @@ def main():
     app = Application.builder().token(BOT_TOKEN).build()
 
     # Conversation handler для регистрации
+    # ВАЖНО: reregister теперь тоже entry_point — это и есть фикс бага
+    # Conversation handler для регистрации
     register_conv = ConversationHandler(
         entry_points=[
             CommandHandler("register", register_start),
             CallbackQueryHandler(register_start, pattern="^register$"),
+            CallbackQueryHandler(reregister_start, pattern="^reregister$"),
         ],
         states={
             GENDER: [CallbackQueryHandler(register_gender)],
@@ -904,7 +937,12 @@ def main():
             DISTANCE: [MessageHandler(filters.TEXT & ~filters.COMMAND, register_distance)],
             PACE: [MessageHandler(filters.TEXT & ~filters.COMMAND, register_pace)],
         },
-        fallbacks=[CommandHandler("cancel", cancel)],
+        fallbacks=[
+            CommandHandler("cancel", cancel),
+            # ФИКС: перехватываем нажатия, если пользователь кликнул кнопку меню в середине другого шага
+            CallbackQueryHandler(register_start, pattern="^register$"),
+            CallbackQueryHandler(reregister_start, pattern="^reregister$"),
+        ],
     )
 
     # Conversation handler для поиска
@@ -920,10 +958,14 @@ def main():
             SEARCH_PACE_MIN: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_pace_min)],
             SEARCH_PACE_MAX: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_pace_max)],
         },
-        fallbacks=[CommandHandler("cancel", cancel)],
+        fallbacks=[
+            CommandHandler("cancel", cancel),
+            # ФИКС: аналогично для поиска, чтобы кнопка "Найти напарника" сбрасывала зависший поиск
+            CallbackQueryHandler(search_start, pattern="^search$"),
+        ],
     )
-
-    # Обработчики
+    # Порядок важен: conversation handlers — раньше button_handler,
+    # чтобы register / reregister / search перехватывались диалогами.
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("profile", profile))

@@ -36,7 +36,7 @@ cp .env.example .env
 nano .env
 
 # Запуск всех сервисов
-docker-compose up -d --build
+docker compose up -d --build
 
 # Или используйте скрипт
 chmod +x start.sh
@@ -47,13 +47,13 @@ chmod +x start.sh
 
 ```bash
 # Статус контейнеров
-docker-compose ps
+docker compose ps
 
 # Логи бота
-docker-compose logs -f bot
+docker compose logs -f bot
 
 # Логи PostgreSQL
-docker-compose logs -f postgres
+docker compose logs -f postgres
 ```
 
 **Доступ:**
@@ -155,39 +155,39 @@ CREATE TABLE favorites (
 ### Запуск:
 ```bash
 # Все сервисы
-docker-compose up -d
+docker compose up -d
 
 # Только бот и БД (без веб)
-docker-compose up -d postgres bot
+docker compose up -d postgres bot
 
 # Пересборка после изменений
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 ### Остановка:
 ```bash
 # Остановка контейнеров
-docker-compose down
+docker compose down
 
 # Остановка с удалением данных
-docker-compose down -v
+docker compose down -v
 ```
 
 ### Логи:
 ```bash
 # Все логи
-docker-compose logs -f
+docker compose logs -f
 
 # Логи конкретного сервиса
-docker-compose logs -f bot
-docker-compose logs -f postgres
-docker-compose logs -f web
+docker compose logs -f bot
+docker compose logs -f postgres
+docker compose logs -f web
 ```
 
 ### Подключение к PostgreSQL:
 ```bash
 # Через psql
-docker-compose exec postgres psql -U runbuddy -d runbuddy
+docker compose exec postgres psql -U runbuddy -d runbuddy
 
 # Примеры запросов
 SELECT * FROM runners;
@@ -197,10 +197,10 @@ SELECT city, COUNT(*) FROM runners GROUP BY city;
 ### Перезапуск:
 ```bash
 # Перезапуск бота
-docker-compose restart bot
+docker compose restart bot
 
 # Перезапуск всех
-docker-compose restart
+docker compose restart
 ```
 
 ---
@@ -240,7 +240,7 @@ ORDER BY created_at DESC;
 
 ```
 runbuddy/
-├── docker-compose.yml      # Docker Compose конфигурация
+├── docker compose.yml      # Docker Compose конфигурация
 ├── Dockerfile              # Dockerfile для бота
 ├── Dockerfile.web          # Dockerfile для веб-приложения
 ├── .env.example            # Пример переменных окружения
@@ -382,7 +382,7 @@ chmod +x run_tests.sh
 ### Бот не запускается:
 ```bash
 # Проверьте логи
-docker-compose logs bot
+docker compose logs bot
 
 # Проверьте токен
 grep BOT_TOKEN .env
@@ -391,10 +391,10 @@ grep BOT_TOKEN .env
 ### PostgreSQL не доступен:
 ```bash
 # Проверьте статус
-docker-compose ps postgres
+docker compose ps postgres
 
 # Проверьте health
-docker-compose exec postgres pg_isready
+docker compose exec postgres pg_isready
 ```
 
 ### Порт занят:
@@ -407,10 +407,10 @@ WEB_PORT=3001
 ### Очистка данных:
 ```bash
 # Удалить все данные
-docker-compose down -v
+docker compose down -v
 
 # Пересоздать БД
-docker-compose up -d postgres
+docker compose up -d postgres
 ```
 
 ---

@@ -28,6 +28,8 @@ wheels/
 .env
 .env.local
 .env.*.local
+.venv
+
 
 # IDE
 .vscode/
